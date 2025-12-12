@@ -80,10 +80,11 @@ class Driver(Serial):
         )
         return self
 
-    def program(self, actions: list[bytes], *, swap: bool = False):
+    def program(self, actions: list[bytes | None], *, swap: bool = False):
         """Program the MEMS device with a list of actions."""
         if not self.is_open:
             raise IOError("Serial port is not open.")
+        actions = [a for a in actions if a is not None]
         # Each action takes 4 bytes.
         # Protocol header/checksum takes 2 bytes.
         # Preamble (offset) takes 2 bytes.
@@ -125,8 +126,9 @@ class Driver(Serial):
         retry_interval: float = 0.2,
     ) -> bytes:
         while True:
-            print("[DRV]", "<<", method.name, field.name, len(b"".join(args)), "bytes")
+            print("[DRV]", "<<", method.name, field.name, bytes_repr(b"".join(args)))
             packet = FCMP.encode(method, field, *args)
+            print("[DRV]", "WRITE", bytes_repr(packet))
             self.write(COBS.encode(packet))
             self.flush()
             if expect is None:
@@ -161,6 +163,8 @@ class Driver(Serial):
             return None
         else:
             print(f"[{method.name}::{field.name}] {bytes_repr(payload)}")
+            if method == FCMP.Method.REJ:
+                print(f"[{method.name}::{field.name}] {payload.decode('ascii')}")
             return method, field, payload
 
     def expect(self, method: FCMP.Method, field: FCMP.Field) -> bytes:

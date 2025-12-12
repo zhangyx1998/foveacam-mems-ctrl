@@ -206,6 +206,20 @@ class Sine(Fn):
         return sin((pct - 0.5) * pi) / 2 + 0.5
 
 
+class CircularY(Fn):
+    def cvt(self, pct: float) -> float:
+        from math import sin, pi
+
+        return self.x1 * sin(pct * 2 * pi) + self.x0
+
+
+class CircularX(Fn):
+    def cvt(self, pct: float) -> float:
+        from math import cos, pi
+
+        return self.x1 * cos(pct * 2 * pi) + self.x0
+
+
 if __name__ == "__main__":
     import matplotlib.pyplot as plt
     import numpy as np
@@ -218,9 +232,11 @@ if __name__ == "__main__":
         ax.set_title(label)
         ax.plot(x, list(map(fn, x)), label=label)
 
-    plot(ax[0][0], Linear(0, 1), "Linear")
+    # plot(ax[0][0], Linear(0, 1), "Linear")
     # plot(ax[0][1], Quadratic(0, 0.5, 1), "Quadratic")
     # plot(ax[1][0], Cubic(0, 0.5, 0.5, 1), "Cubic")
     plot(ax[1][1], Sine(0, 1), "Sine")
+    plot(ax[0][0], CircularX(0, 1), "CircularX")
+    plot(ax[0][1], CircularY(0, 1), "CircularY")
     plt.tight_layout()
     plt.show()

@@ -16,8 +16,9 @@ def generate(curve: Curve, core: Callable[[Curve], list[bytes]]):
         *startup,
         *curve(
             X=Linear(+0.0, -1.0),
-            # Y=Linear(+0.0, -1.0),
-            T=Milliseconds(20),
+            Y=Linear(+0.0, -1.0),
+            T=Milliseconds(500),
+            vStep=1,
         ),
         *curve(T=Milliseconds(20)),
         # ========================================
@@ -26,8 +27,9 @@ def generate(curve: Curve, core: Callable[[Curve], list[bytes]]):
         *curve(T=Milliseconds(20)),
         *curve(
             X=Linear(+1.0, -0.0),
-            # Y=Linear(+1.0, -0.0),
-            T=Milliseconds(20),
+            Y=Linear(+1.0, -0.0),
+            T=Milliseconds(500),
+            vStep=1,
         ),
         Action.Jump(len(startup)),
     ]
@@ -68,36 +70,13 @@ def generate(curve: Curve, core: Callable[[Curve], list[bytes]]):
     ]
 
 
-widthSlider = Slider(
-    "Step Time (W)",
-    min=1.2,
-    max=1.3,
-    value=1.22,
-)
-
-ratioSlider = Slider(
-    "Step Ratio (R)",
-    min=0.4,
-    max=0.6,
-    value=0.512,
-)
-
-
-lpfSlider = Slider(
-    "Low Pass Filter (F)",
-    min=0.0,
-    max=5000.0,
-    value=875.0,
-    steps=50000,
-)
-
-
 def core(curve: Curve):
     return [
         *curve(
-            X=Posicast(-1.0, +1.0, ratioSlider.value),
-            # Y=Linear(-1.0, +1.0),
-            T=Milliseconds(widthSlider.value),
+            X=Linear(-1.0, +1.0),
+            Y=Linear(-1.0, +1.0),
+            T=Milliseconds(1000),
+            vStep=1,
         ),
         # curve.action.SetVoltX(+1.0),
         # curve.action.SetVoltY(+1.0),
@@ -111,28 +90,43 @@ def is_exit_key(key: int) -> bool:
 
 if __name__ == "__main__":
     try:
-        drv = Driver(verbose=False)
-        drv.bias(90.0).lpf(lpfSlider.value)
-        widthSlider.render()
-        ratioSlider.render()
+        drv = Driver(verbose=True)
+        drv.bias(90.0).lpf(120)
         with drv.enable():
+            curve = Curve(Action(amplitude=20.0), tStep=KHz(60))
+            actions = generate(curve, core)
+            print(f"Actions: {len(actions)}")
+            # delay 250ms -> 250_000us -> 65535 + 65535 + 65535 + 53395
+            delay = [
+                curve.action.Delay(65535),
+                curve.action.Delay(65535),
+                curve.action.Delay(65535),
+                curve.action.Delay(53395),
+            ]
+            drv.program(
+                [
+                    curve.action.SetVoltX(0, optimize=False),
+                    curve.action.SetVoltY(0, optimize=False),
+                    *delay,
+                    curve.action.SetVoltX(+1.0, optimize=False),
+                    curve.action.SetVoltY(+1.0, optimize=False),
+                    *delay,
+                    curve.action.SetVoltX(+1.0, optimize=False),
+                    curve.action.SetVoltY(-1.0, optimize=False),
+                    *delay,
+                    curve.action.SetVoltX(-1.0, optimize=False),
+                    curve.action.SetVoltY(-1.0, optimize=False),
+                    *delay,
+                    curve.action.SetVoltX(-1.0, optimize=False),
+                    curve.action.SetVoltY(+1.0, optimize=False),
+                    *delay,
+                    curve.action.SetVoltX(0, optimize=False),
+                    curve.action.SetVoltY(0, optimize=False),
+                ],
+                swap=True,
+            )
             while True:
-                curve = Curve(Action(amplitude=140.0), tStep=KHz(60))
-                actions = generate(curve, core)
-                # print(f"Actions: {len(actions)}")
-                drv.program(actions, swap=True)
-                while True:
-                    drv.recv()
-                    if widthSlider.tick() or ratioSlider.tick():
-                        break
-                    if lpfSlider.tick():
-                        drv.lpf(lpfSlider.value)
-                    if (
-                        is_exit_key(widthSlider.key)
-                        or is_exit_key(ratioSlider.key)
-                        or is_exit_key(lpfSlider.key)
-                    ):
-                        raise KeyboardInterrupt
+                drv.recv()
     except KeyboardInterrupt:
         pass
 

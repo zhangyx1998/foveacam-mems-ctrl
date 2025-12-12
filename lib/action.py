@@ -57,7 +57,7 @@ class Action:
     vx: bytes | None = None
     vy: bytes | None = None
 
-    def __scale__(self, voltage: float) -> int:
+    def __scale__(self, voltage: float) -> bytes:
         """
         Scale desired voltage from [-1.0, 1.0] to [0, 65535].
         Imposes the safety amplitude defined by user.
@@ -70,16 +70,16 @@ class Action:
         percent = clamp(pct, v_min, v_max)
         return uint16(round(65535 * percent))
 
-    def SetVoltX(self, voltage: float):
+    def SetVoltX(self, voltage: float, optimize: bool = True):
         vx = self.__scale__(voltage)
-        if self.vx == vx:
+        if self.vx == vx and optimize:
             return None
         self.vx = vx
         return Action.compile(Action.Type.SET_VOLT_X, vx)
 
-    def SetVoltY(self, voltage: float):
+    def SetVoltY(self, voltage: float, optimize: bool = True):
         vy = self.__scale__(voltage)
-        if self.vy == vy:
+        if self.vy == vy and optimize:
             return None
         self.vy = vy
         return Action.compile(Action.Type.SET_VOLT_Y, vy)
